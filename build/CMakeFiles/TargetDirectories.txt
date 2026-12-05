@@ -1,0 +1,3 @@
+/home/aslan/VSCodeProjects/CppProjects/ProjectDND/build/CMakeFiles/ProjectDND.dir
+/home/aslan/VSCodeProjects/CppProjects/ProjectDND/build/CMakeFiles/edit_cache.dir
+/home/aslan/VSCodeProjects/CppProjects/ProjectDND/build/CMakeFiles/rebuild_cache.dir
