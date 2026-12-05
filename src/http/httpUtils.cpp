@@ -64,7 +64,7 @@ namespace dnd::http {
         oss << "HTTP/1.1 " << statusCode << " " << statusText << "\r\n"
             << "Content-Type: application/json\r\n"
             << "Content-Length: " << jsonBody.size() << "\r\n"
-            << "Conection: close\r\n\r\n"
+            << "Connection: close\r\n\r\n"
             << jsonBody;
 
         return oss.str();

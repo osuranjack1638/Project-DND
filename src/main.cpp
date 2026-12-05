@@ -16,19 +16,96 @@
 
 
 namespace {
-    void handleClient(int clientFd){
-        char buffer[8192];
-        std::memset(buffer, 0, sizeof(buffer));
+    size_t parseContentLength(const std::string& raw, size_t headerEnd) {
+        std::string head = raw.substr(0, headerEnd);
+        size_t pos = 0;
+        while (pos < head.size()) {
+            size_t lineEnd = head.find("\r\n", pos);
+            std::string line = (lineEnd == std::string::npos) ? head.substr(pos) : head.substr(pos, lineEnd - pos);
+            size_t colon = line.find(':');
+            if (colon != std::string::npos) {
+                std::string name = line.substr(0, colon);
+                for (char& c : name) {
+                    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                }
+                if (name == "content-length") {
+                    std::string val = line.substr(colon + 1);
+                    size_t start = val.find_first_not_of(" \t");
+                    if (start != std::string::npos) {
+                        val = val.substr(start);
+                        try {
+                            long long parsed = std::stoll(val);
+                            if (parsed > 0) {
+                                return static_cast<size_t>(parsed);
+                            }
+                        } catch (...) {
+                            return 0;
+                        }
+                    }
+                    return 0;
+                }
+            }
+            if (lineEnd == std::string::npos) {
+                break;
+            }
+            pos = lineEnd + 2;
+        }
+        return 0;
+    }
 
-        ssize_t bytesRead = recv(clientFd, buffer, sizeof(buffer) - 1, 0);
-        if (bytesRead > 0){
-            dnd::http::ParsedRequest req = dnd::http::parseRawRequest(std::string(buffer, static_cast<size_t>(bytesRead)));
+    bool readFullHttpRequest(int clientFd, std::string& outRaw) {
+        outRaw.clear();
+        char buffer[8192];
+
+        size_t headerEnd = std::string::npos;
+        size_t contentLength = 0;
+        bool headersParsed = false;
+
+        while (true) {
+            if (headersParsed) {
+                size_t totalExpected = headerEnd + 4 + contentLength;
+                if (outRaw.size() >= totalExpected) {
+                    return true;
+                }
+            }
+
+            ssize_t bytesRead;
+            do {
+                bytesRead = recv(clientFd, buffer, sizeof(buffer), 0);
+            } while (bytesRead < 0 && errno == EINTR);
+
+            if (bytesRead < 0) {
+                return false;
+            }
+            if (bytesRead == 0) {
+                return !outRaw.empty();
+            }
+
+            outRaw.append(buffer, static_cast<size_t>(bytesRead));
+
+            if (!headersParsed) {
+                headerEnd = outRaw.find("\r\n\r\n");
+                if (headerEnd != std::string::npos) {
+                    headersParsed = true;
+                    contentLength = parseContentLength(outRaw, headerEnd);
+                }
+            }
+        }
+    }
+
+    void handleClient(int clientFd) {
+        std::string raw;
+        if (readFullHttpRequest(clientFd, raw) && !raw.empty()) {
+            dnd::http::ParsedRequest req = dnd::http::parseRawRequest(raw);
             std::string response = dnd::routes::dispatch(req);
 
             size_t totalSent = 0;
-            while(totalSent < response.size()){
+            while (totalSent < response.size()) {
                 ssize_t sent = send(clientFd, response.data() + totalSent, response.size() - totalSent, 0);
-                if (sent <= 0){
+                if (sent < 0 && errno == EINTR) {
+                    continue;
+                }
+                if (sent <= 0) {
                     break;
                 }
                 totalSent += static_cast<size_t>(sent);
