@@ -1,13 +1,107 @@
 #include "routes/routes.hpp"
 #include "supabase/supabaseClient.hpp"
+#include "auth/passwordHash.hpp"
 
+#include <chrono>
+#include <cstdint>
+#include <mutex>
+#include <random>
+#include <sstream>
+#include <iomanip>
 #include <string>
+#include <unordered_map>
 
 namespace dnd::routes {
 
     namespace {
+        struct PlayerSession{
+            std::string playerId;
+            std::string username;
+            std::chrono::steady_clock::time_point expiresAt;
+        };
+
+        std::mutex g_sessionMutex;
+        std::unordered_map<std::string, PlayerSession> g_sessions;
+
+        std::string generateSessionToken(){
+            std::random_device rd;
+            std::mt19937_64 gen(rd());
+            std::uniform_int_distribution<uint64_t> dist;
+
+            std::ostringstream oss;
+            oss << std::hex << std::setfill('0');
+            for (int i = 0; i < 4; ++i){
+                oss << std::setw(16) << dist(gen);
+            }
+            return oss.str();
+        }
+
+        std::string extractJsonStringField(const std::string& json, const std::string& key){
+            const std::string needle = "\"" + key + "\"";
+            auto keyPos = json.find(needle);
+            if (keyPos == std::string::npos){
+                return {};
+            }
+
+            auto colonPos = json.find(':', keyPos + needle.size());
+            if (colonPos == std::string::npos){
+                return {};
+            }
+
+            auto firstQuote = json.find('"', colonPos + 1);
+            if (firstQuote == std::string::npos){
+                return {};
+            }
+
+            std::string out;
+            for (size_t i = firstQuote + 1; i < json.size(); ++i){
+                char c = json[i];
+                if (c == '\\' && i + 1 < json.size()){
+                    ++i;
+                    out.push_back(json[i]);
+                } else if (c == '"'){
+                    return out;
+                } else {
+                    out.push_back(c);
+                }
+            }
+
+            return {};
+        }
+
         bool startsWith(const std::string& str, const std::string& prefix){
             return str.size() >= prefix.size() && str.compare(0, prefix.size(), prefix) == 0;
+        }
+
+        bool isPlayerSessionValid(const dnd::http::ParsedRequest& req, PlayerSession& outSession){
+            auto it = req.headers.find("authorization");
+            if (it == req.headers.end()){
+                return false;
+            }
+
+            const std::string prefix = "Bearer ";
+            if (!startsWith(it->second, prefix)){
+                return false;
+            }
+
+            const std::string token = it->second.substr(prefix.size());
+            if (token.empty()) {
+                return false;
+            }
+
+            const auto now = std::chrono::steady_clock::now();
+            std::lock_guard<std::mutex> lock(g_sessionMutex);
+            auto seesIt = g_sessions.find(token);
+            if (seesIt == g_sessions.end()){
+                return false;
+            }
+
+            if (now >= seesIt->second.expiresAt){
+                g_sessions.erase(seesIt);
+                return false;
+            }
+            outSession = seesIt->second;
+            return true;
         }
         
         bool constantTimeEquals(const std::string& a, const std::string& b) {
@@ -83,6 +177,44 @@ namespace dnd::routes {
                 return dnd::http::buildJsonResponse(400, "Bad Request", "/rest/v1/players?id=eq." + playerId + "&select=*");
             }
             return forwardSupabase(dnd::supabase::request("GET", "/rest/v1/players?id=eq." + playerId + "&select=*"));
+        }
+
+        if (req.method == "POST" && cleanPath == "/login"){
+            if (req.body.empty()){
+                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"empty_body"})");
+            }
+
+            const std::string username = extractJsonStringField(req.body, "username");
+            const std::string password = extractJsonStringField(req.body, "password");
+            if (username.empty() || password.empty() || !dnd::http::isSafeId(username)) {
+                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_credentials_format"})");
+            }
+
+            const std::string query = "/rest/v1/players?username=eq." + username + "&select=id,username,password";
+            const auto supa = dnd::supabase::request("GET", query);
+            if (supa.statusCode == 0) {
+                return dnd::http::buildJsonResponse(502, "Bad Gateway", R"({"error":"supabase_unreachable"})");
+            }
+            if (!supa.ok) {
+                return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"invalid_login"})");
+            }
+
+            const std::string dbId = extractJsonStringField(supa.body, "id");
+            const std::string dbUser = extractJsonStringField(supa.body, "username");
+            const std::string dbPasswordHash = extractJsonStringField(supa.body, "password");
+            if (dbId.empty() || dbPasswordHash.empty() || !dnd::auth::verifyPassword(password, dbPasswordHash)) {
+                return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"invalid_login"})");
+            }
+
+            const std::string token = generateSessionToken();
+            {
+                std::lock_guard<std::mutex> lock(g_sessionMutex);
+                g_sessions[token] = PlayerSession{dbId, dbUser.empty() ? username : dbUser, std::chrono::steady_clock::now() + std::chrono::hours(24)};
+            }
+
+            std::ostringstream body;
+            body << R"({"token":")" << token << R"(","player_id":")" << dbId << R"(","expires_in":86400})";
+            return dnd::http::buildJsonResponse(200, "OK", body.str());
         }
 
         return dnd::http::buildJsonResponse(404, "Not Found", R"({"error":"not_found"})");

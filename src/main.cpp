@@ -1,6 +1,7 @@
 #include "config/config.hpp"
 #include "http/httpUtils.hpp"
 #include "routes/routes.hpp"
+#include "auth/passwordHash.hpp"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -39,8 +40,40 @@ namespace {
 }
 
 
-int main(){
+int main(int argc, char* argv[]){
     std::cout << std::unitbuf;
+
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        std::string password;
+
+        if (arg == "--hash-password") {
+            if (i + 1 >= argc) {
+                std::cerr << "Error: --hash-password requires a value\n";
+                return 1;
+            }
+            password = argv[++i];
+        } else if (arg.rfind("--hash-password=", 0) == 0) {
+            password = arg.substr(std::string("--hash-password=").size());
+        } else {
+            continue;
+        }
+
+        if (password.empty()) {
+            std::cerr << "Error: password cannot be empty\n";
+            return 1;
+        }
+
+        std::string hashed = dnd::auth::hashPassword(password);
+        if (hashed.empty()) {
+            std::cerr << "Error: failed to generate password hash\n";
+            return 1;
+        }
+
+        std::cout << hashed << "\n";
+        return 0;
+    }
+
     int port = dnd::config::getPort(8080);
 
     int serverFd = socket(AF_INET, SOCK_STREAM, 0);
