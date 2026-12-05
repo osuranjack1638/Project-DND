@@ -28,6 +28,61 @@ std::string buildHTTPResponse(int statusCode, const std::string& statusText, con
     return oss.str();
 }
 
+std::string shellEscapeSingle(const std::string& input) {
+    std::string escaped = "'";
+    for (char c : input) {
+        if (c == '\'') {
+            escaped += "'\\''";
+        } else {
+            escaped += c;
+        }
+    }
+    escaped += "'";
+    return escaped;
+}
+
+std::string runCurlRequest(const std::string& method, const std::string& restPath, const std::string& jsonBody = "", const std::string& extraHeader = ""){
+    const char* urlEnv = std::getenv("SUPABASE_URL");
+    const char* keyEnv = std::getenv("SUPABASE_SECRET_KEY");
+    if (urlEnv == nullptr || keyEnv == nullptr) {
+        std::cerr << "[ERR] Missing SUPABASE_URL or SUPABASE_KEY\n";
+        return "";
+    }
+
+    std::string baseUrl(urlEnv);
+    while (!baseUrl.empty() && baseUrl.back() == '/') {
+        baseUrl.pop_back();
+    }
+
+    std::string fullUrl = baseUrl + restPath;
+    std::string cmd = "curl -sS -X " + shellEscapeSingle(method) + " " + shellEscapeSingle(fullUrl) + " " + "-H " + shellEscapeSingle("apikey: " + std::string(keyEnv)) + " " + "-H " + shellEscapeSingle("Authorization: Bearer " + std::string(keyEnv)) + " " + "-H " + shellEscapeSingle("Content-Type: application/json");
+
+    if (!extraHeader.empty()) {
+        cmd += " -H " + shellEscapeSingle(extraHeader);
+    }
+    if (!jsonBody.empty()) {
+        cmd += " -d " + shellEscapeSingle(jsonBody);
+    }
+
+    FILE* pipe = popen(cmd.c_str(), "r");
+    if (!pipe) {
+        std::cerr << "[ERR] popen failed for curl\n";
+        return "";
+    }
+
+    std::string output;
+    char chunk[4096];
+    while (std::fgets(chunk, sizeof(chunk), pipe) != nullptr) {
+        output += chunk;
+    }
+
+    int status = pclose(pipe);
+    if (status != 0) {
+        std::cerr << "[ERR] curl exited with status " << status << "\n";
+    }
+    return output;
+}
+
 void handleClient(int clientFd){
     char buffer[4096];
     std::memset(buffer, 0, sizeof(buffer));
@@ -42,6 +97,13 @@ void handleClient(int clientFd){
 
         if (method == "GET" && path == "/ping"){
             response = buildHTTPResponse(200, "OK", R"({"status": "ok", "message":"pong"})");
+        } else if (method == "GET" && path == "/players") {
+            std::string supabaseData = runCurlRequest("GET", "/rest/v1/players?select=*");
+            if (supabaseData.empty()) {
+                response = buildHTTPResponse(502, "Bad Gateway", R"({"error":"supabase_request_failed"})");
+            } else {
+                response = buildHTTPResponse(200, "OK", supabaseData);
+            }
         }else{
             response = buildHTTPResponse(404, "Not Found", R"({"error":"not_found"})");
         }
@@ -58,7 +120,6 @@ void handleClient(int clientFd){
 
     close(clientFd);
 }
-
 
 
 int main(){
