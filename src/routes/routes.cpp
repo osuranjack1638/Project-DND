@@ -10,10 +10,13 @@
 #include <iomanip>
 #include <string>
 #include <unordered_map>
+#include <openssl/rand.h>
 
 namespace dnd::routes {
 
     namespace {
+        constexpr const char* kPublicPlayerColumns = "id,username,name,level,currency";
+
         struct PlayerSession{
             std::string playerId;
             std::string username;
@@ -23,15 +26,18 @@ namespace dnd::routes {
         std::mutex g_sessionMutex;
         std::unordered_map<std::string, PlayerSession> g_sessions;
 
-        std::string generateSessionToken(){
-            std::random_device rd;
-            std::mt19937_64 gen(rd());
-            std::uniform_int_distribution<uint64_t> dist;
+        std::string generateSessionToken() {
+            constexpr int kTokenBytes = 32;
+            std::vector<uint8_t> buf(kTokenBytes);
+
+            if (RAND_bytes(buf.data(), kTokenBytes) != 1) {
+                return {};
+            }
 
             std::ostringstream oss;
             oss << std::hex << std::setfill('0');
-            for (int i = 0; i < 4; ++i){
-                oss << std::setw(16) << dist(gen);
+            for (uint8_t byte : buf) {
+                oss << std::setw(2) << static_cast<unsigned int>(byte);
             }
             return oss.str();
         }
@@ -157,8 +163,9 @@ namespace dnd::routes {
             return dnd::http::buildJsonResponse(200, "OK", R"({"status":"ok","message":"pong"})");
         }
 
-        if (req.method == "GET" && cleanPath == "/players"){
-            return forwardSupabase(dnd::supabase::request("GET", "/rest/v1/players?select=*"));
+        if (req.method == "GET" && cleanPath == "/players") {
+            std::string query = std::string("/rest/v1/players?select=") + kPublicPlayerColumns;
+            return forwardSupabase(dnd::supabase::request("GET", query));
         }
 
         if (req.method == "POST" && cleanPath == "/players"){
@@ -171,12 +178,13 @@ namespace dnd::routes {
             return forwardSupabase(dnd::supabase::request("POST", "/rest/v1/players", req.body, "return=representation"));
         }
 
-        if (req.method == "GET" && startsWith(cleanPath, playerPrefix) && cleanPath.size() > playerPrefix.size()){
+        if (req.method == "GET" && startsWith(cleanPath, playerPrefix) && cleanPath.size() > playerPrefix.size()) {
             std::string playerId = cleanPath.substr(playerPrefix.size());
-            if (!dnd::http::isSafeId(playerId)){
-                return dnd::http::buildJsonResponse(400, "Bad Request", "/rest/v1/players?id=eq." + playerId + "&select=*");
+            if (!dnd::http::isSafeId(playerId)) {
+                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_id"})");
             }
-            return forwardSupabase(dnd::supabase::request("GET", "/rest/v1/players?id=eq." + playerId + "&select=*"));
+            std::string query = "/rest/v1/players?id=eq." + playerId + "&select=" + kPublicPlayerColumns;
+            return forwardSupabase(dnd::supabase::request("GET", query));
         }
 
         if (req.method == "POST" && cleanPath == "/login"){
@@ -207,6 +215,10 @@ namespace dnd::routes {
             }
 
             const std::string token = generateSessionToken();
+            if (token.empty()){
+                return dnd::http::buildJsonResponse(500, "Internal Server Error", R"({"error":"token_generation_failed"})");
+            }
+
             {
                 std::lock_guard<std::mutex> lock(g_sessionMutex);
                 g_sessions[token] = PlayerSession{dbId, dbUser.empty() ? username : dbUser, std::chrono::steady_clock::now() + std::chrono::hours(24)};
