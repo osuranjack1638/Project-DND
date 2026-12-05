@@ -6,5 +6,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Threads REQUIRED)
 
-add_executable(ProjectDND src/main.cpp)
+add_executable(ProjectDND
+    src/main.cpp
+    src/config/config.cpp
+    src/http/httpUtils.cpp
+    src/supabase/supabaseClient.cpp
+    src/routes/routes.cpp
+)
+
+target_include_directories(ProjectDND PRIVATE src)
 target_link_libraries(ProjectDND PRIVATE Threads::Threads)
