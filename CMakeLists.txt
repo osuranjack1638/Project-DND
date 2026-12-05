@@ -6,5 +6,5 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Threads REQUIRED)
 
-add_executable(ProjectDND main.cpp)
+add_executable(ProjectDND src/main.cpp)
 target_link_libraries(ProjectDND PRIVATE Threads::Threads)
