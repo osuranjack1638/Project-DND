@@ -90,4 +90,28 @@ namespace dnd::http {
         return true;
     }
     
+    std::string extractQueryParam(const std::string& pathWithQuery, const std::string& key) {
+            auto qPos = pathWithQuery.find('?');
+            if (qPos == std::string::npos) {
+                return {};
+            }
+
+            std::string query = pathWithQuery.substr(qPos + 1);
+            size_t pos = 0;
+            while (pos < query.size()) {
+                size_t amp = query.find('&', pos);
+                std::string pair = (amp == std::string::npos) ? query.substr(pos) : query.substr(pos, amp - pos);
+                size_t eq = pair.find('=');
+                if (eq != std::string::npos) {
+                    if (pair.substr(0, eq) == key) {
+                        return pair.substr(eq + 1);
+                    }
+                }
+                if (amp == std::string::npos) {
+                    break;
+                }
+                pos = amp + 1;
+            }
+            return {};
+        }
 }

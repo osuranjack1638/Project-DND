@@ -1,6 +1,7 @@
 #include "routes/routes.hpp"
 #include "supabase/supabaseClient.hpp"
 #include "auth/passwordHash.hpp"
+#include "json/jsonParser.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -42,64 +43,6 @@ namespace dnd::routes {
                 oss << std::setw(2) << static_cast<unsigned int>(byte);
             }
             return oss.str();
-        }
-
-        std::string extractJsonStringField(const std::string& json, const std::string& key) {
-            const std::string needle = "\"" + key + "\"";
-            auto keyPos = json.find(needle);
-            if (keyPos == std::string::npos) {
-                return {};
-            }
-
-            auto colonPos = json.find(':', keyPos + needle.size());
-            if (colonPos == std::string::npos) {
-                return {};
-            }
-
-            auto firstQuote = json.find('"', colonPos + 1);
-            if (firstQuote == std::string::npos) {
-                return {};
-            }
-
-            std::string out;
-            for (size_t i = firstQuote + 1; i < json.size(); ++i) {
-                char c = json[i];
-                if (c == '\\' && i + 1 < json.size()) {
-                    ++i;
-                    out.push_back(json[i]);
-                } else if (c == '"') {
-                    return out;
-                } else {
-                    out.push_back(c);
-                }
-            }
-
-            return {};
-        }
-
-        std::string extractQueryParam(const std::string& pathWithQuery, const std::string& key) {
-            auto qPos = pathWithQuery.find('?');
-            if (qPos == std::string::npos) {
-                return {};
-            }
-
-            std::string query = pathWithQuery.substr(qPos + 1);
-            size_t pos = 0;
-            while (pos < query.size()) {
-                size_t amp = query.find('&', pos);
-                std::string pair = (amp == std::string::npos) ? query.substr(pos) : query.substr(pos, amp - pos);
-                size_t eq = pair.find('=');
-                if (eq != std::string::npos) {
-                    if (pair.substr(0, eq) == key) {
-                        return pair.substr(eq + 1);
-                    }
-                }
-                if (amp == std::string::npos) {
-                    break;
-                }
-                pos = amp + 1;
-            }
-            return {};
         }
 
         bool isAllowedPlayerField(const std::string& field) {
@@ -241,8 +184,8 @@ namespace dnd::routes {
                 return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"empty_body"})");
             }
 
-            const std::string username = extractJsonStringField(req.body, "username");
-            const std::string password = extractJsonStringField(req.body, "password");
+            const std::string username = dnd::json::extractJsonStringField(req.body, "username");
+            const std::string password = dnd::json::extractJsonStringField(req.body, "password");
             if (username.empty() || password.empty() || !dnd::http::isSafeId(username)) {
                 return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_credentials_format"})");
             }
@@ -256,9 +199,9 @@ namespace dnd::routes {
                 return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"invalid_login"})");
             }
 
-            const std::string dbId = extractJsonStringField(supa.body, "id");
-            const std::string dbUser = extractJsonStringField(supa.body, "username");
-            const std::string dbPasswordHash = extractJsonStringField(supa.body, "password");
+            const std::string dbId = dnd::json::extractJsonStringField(supa.body, "id");
+            const std::string dbUser = dnd::json::extractJsonStringField(supa.body, "username");
+            const std::string dbPasswordHash = dnd::json::extractJsonStringField(supa.body, "password");
             if (dbId.empty() || dbPasswordHash.empty() || !dnd::auth::verifyPassword(password, dbPasswordHash)) {
                 return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"invalid_login"})");
             }
@@ -292,7 +235,7 @@ namespace dnd::routes {
                 return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_session_player_id"})");
             }
 
-            const std::string field = extractQueryParam(req.path, "field");
+            const std::string field = dnd::http::extractQueryParam(req.path, "field");
             std::string selectClause = kPublicPlayerColumns;
 
             if (!field.empty()) {

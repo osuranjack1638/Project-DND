@@ -15,4 +15,5 @@ namespace dnd::http {
     std::string buildJsonResponse(int statusCode, const std::string& statusText, const std::string& jsonBody);
     std::string stripQueryString(const std::string& path);
     bool isSafeId(const std::string& value);
+    std::string extractQueryParam(const std::string& pathWithQuery, const std::string& key);
 }
