@@ -155,15 +155,7 @@ namespace dnd::routes {
                 return dnd::http::buildJsonResponse(500, "Internal Server Error", R"({"error":"token_generation_failed"})");
             }
 
-            {
-                std::lock_guard<std::mutex> lock(dnd::auth::sessionManager::g_sessionMutex);
-                dnd::auth::sessionManager::g_sessions[token] = dnd::auth::sessionManager::playerSession{
-                    dbId,
-                    dbUser.empty() ? username : dbUser,
-                    std::chrono::steady_clock::now() + std::chrono::hours(24)
-                };
-            }
-
+            dnd::auth::sessionManager::createSession(username, dbId, dbUser, token);
             dnd::eventsManager::dispatch(dnd::eventsManager::gameEvent{dnd::eventsManager::eventType::PlayerLoggedIn, dbId, {{"username", dbUser.empty() ? username : dbUser}}});
 
             std::ostringstream body;

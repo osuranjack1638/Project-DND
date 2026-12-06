@@ -20,4 +20,5 @@ namespace dnd::auth::sessionManager {
 
     std::string generateSessionToken();
     bool isPlayerSessionValid(const dnd::http::ParsedRequest& req, playerSession& outSession);
+    void createSession(const std::string username, const std::string dbId, const std::string dbUser, const std::string token);
 }
