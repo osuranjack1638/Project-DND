@@ -101,16 +101,6 @@ namespace dnd::routes {
             return forwardSupabase(dnd::supabase::request("GET", query));
         }
 
-        if (req.method == "POST" && cleanPath == "/players") {
-            if (!isDmAuthorized(req)) {
-                return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"dm_auth_required"})");
-            }
-            if (req.body.empty()) {
-                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"empty_body"})");
-            }
-            return forwardSupabase(dnd::supabase::request("POST", "/rest/v1/players", req.body, "return=representation"));
-        }
-
         if (req.method == "GET" && startsWith(cleanPath, playerPrefix) && cleanPath.size() > playerPrefix.size()) {
             if (!isDmAuthorized(req)) {
                 return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"dm_auth_required"})");
