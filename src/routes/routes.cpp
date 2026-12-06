@@ -173,7 +173,7 @@ namespace dnd::routes {
 
         if (req.method == "GET" && cleanPath == "/me") {
             dnd::auth::sessionManager::playerSession session;
-            if (!isPlayerSessionValid(req, session)) {
+            if (!dnd::auth::sessionManager::isPlayerSessionValid(req, session)) {
                 return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"invalid_or_expired_token"})");
             }
 
