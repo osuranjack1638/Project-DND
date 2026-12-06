@@ -8,9 +8,9 @@ namespace dnd::routes {
 
     std::string dispatch(const dnd::http::ParsedRequest& req) {
         if (dnd::routes::auth::matches(req)){
-            dnd::routes::auth::dispatch(req);
+            return dnd::routes::auth::dispatch(req);
         } else if (dnd::routes::player::matches(req)){
-            dnd::routes::player::dispatch(req);
+            return dnd::routes::player::dispatch(req);
         }
 
         const std::string cleanPath = dnd::http::stripQueryString(req.path);
