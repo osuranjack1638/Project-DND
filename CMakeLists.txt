@@ -13,6 +13,8 @@ add_executable(ProjectDND
     src/http/httpUtils.cpp
     src/supabase/supabaseClient.cpp
     src/routes/routes.cpp
+    src/routes/authRoutes.cpp
+    src/routes/playerRoutes.cpp
     src/auth/passwordHash.cpp
     src/auth/sessionManager.cpp
     src/json/jsonParser.cpp

@@ -17,4 +17,9 @@ namespace dnd::config {
             return fallback;
         }
     }
+
+    std::string getDmApiKey() {
+        const char* envKey = std::getenv("DM_API_KEY");
+        return envKey ? std::string(envKey) : std::string();
+    }
 }

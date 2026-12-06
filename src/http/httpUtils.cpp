@@ -1,8 +1,10 @@
 #include "http/httpUtils.hpp"
+#include "config/config.hpp"
 
 #include <sstream>
 
 namespace dnd::http {
+
     namespace {
         std::string toLower(std::string s){
             for (char& c : s) {
@@ -21,6 +23,17 @@ namespace dnd::http {
                 --end;
             }
             return s.substr(start, end - start);
+        }
+
+        bool constantTimeEquals(const std::string& a, const std::string& b) {
+            if (a.size() != b.size()) {
+                return false;
+            }
+            unsigned char diff = 0;
+            for (size_t i = 0; i < a.size(); ++i) {
+                diff |= static_cast<unsigned char>(a[i]) ^ static_cast<unsigned char>(b[i]);
+            }
+            return diff == 0;
         }
     }
 
@@ -90,28 +103,52 @@ namespace dnd::http {
         return true;
     }
     
-    std::string extractQueryParam(const std::string& pathWithQuery, const std::string& key) {
-            auto qPos = pathWithQuery.find('?');
-            if (qPos == std::string::npos) {
-                return {};
-            }
+    bool startsWith(const std::string& str, const std::string& prefix) {
+        return str.size() >= prefix.size() && str.compare(0, prefix.size(), prefix) == 0;
+    }
 
-            std::string query = pathWithQuery.substr(qPos + 1);
-            size_t pos = 0;
-            while (pos < query.size()) {
-                size_t amp = query.find('&', pos);
-                std::string pair = (amp == std::string::npos) ? query.substr(pos) : query.substr(pos, amp - pos);
-                size_t eq = pair.find('=');
-                if (eq != std::string::npos) {
-                    if (pair.substr(0, eq) == key) {
-                        return pair.substr(eq + 1);
-                    }
-                }
-                if (amp == std::string::npos) {
-                    break;
-                }
-                pos = amp + 1;
-            }
+    std::string extractQueryParam(const std::string& pathWithQuery, const std::string& key) {
+        auto qPos = pathWithQuery.find('?');
+        if (qPos == std::string::npos) {
             return {};
         }
+
+        std::string query = pathWithQuery.substr(qPos + 1);
+        size_t pos = 0;
+        while (pos < query.size()) {
+            size_t amp = query.find('&', pos);
+            std::string pair = (amp == std::string::npos) ? query.substr(pos) : query.substr(pos, amp - pos);
+            size_t eq = pair.find('=');
+            if (eq != std::string::npos) {
+                if (pair.substr(0, eq) == key) {
+                    return pair.substr(eq + 1);
+                }
+            }
+            if (amp == std::string::npos) {
+                break;
+            }
+            pos = amp + 1;
+        }
+        return {};
+    }
+
+    bool isDmAuthorized(const dnd::http::ParsedRequest& req) {
+        const std::string expectedKey = dnd::config::getDmApiKey();
+        if (expectedKey.empty()) {
+            return false;
+        }
+
+        auto it = req.headers.find("authorization");
+        if (it == req.headers.end()) {
+                return false;
+        }
+
+        const std::string prefix = "Bearer ";
+        if (!startsWith(it->second, prefix)) {
+            return false;
+        }
+
+        const std::string providedToken = it->second.substr(prefix.size());
+        return constantTimeEquals(providedToken, expectedKey);
+    }
 }
