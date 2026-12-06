@@ -299,7 +299,11 @@ namespace dnd::routes {
                 if (!isAllowedPlayerField(field)) {
                     return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_or_disallowed_field"})");
                 }
-                selectClause = "id," + field;
+                if (field == "id"){
+                    selectClause = "id";
+                } else {
+                    selectClause = "id," + field;
+                }
             }
 
             std::string query = "/rest/v1/players?id=eq." + session.playerId + "&select=" + selectClause;
