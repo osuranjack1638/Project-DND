@@ -2,6 +2,7 @@
 #include "http/httpUtils.hpp"
 #include "routes/routes.hpp"
 #include "auth/passwordHash.hpp"
+#include "events/eventsManager.hpp"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>

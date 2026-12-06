@@ -15,6 +15,7 @@ add_executable(ProjectDND
     src/routes/routes.cpp
     src/auth/passwordHash.cpp
     src/json/jsonParser.cpp
+    src/events/eventsManager.cpp
 )
 
 target_include_directories(ProjectDND PRIVATE src)

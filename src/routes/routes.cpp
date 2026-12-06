@@ -2,6 +2,7 @@
 #include "supabase/supabaseClient.hpp"
 #include "auth/passwordHash.hpp"
 #include "json/jsonParser.hpp"
+#include "events/eventsManager.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -219,6 +220,8 @@ namespace dnd::routes {
                     std::chrono::steady_clock::now() + std::chrono::hours(24)
                 };
             }
+
+            dnd::eventsManager::dispatch(dnd::eventsManager::gameEvent{dnd::eventsManager::eventType::PlayerLoggedIn, dbId, {{"username", dbUser.empty() ? username : dbUser}}});
 
             std::ostringstream body;
             body << R"({"token":")" << token << R"(","player_id":")" << dbId << R"(","expires_in":86400})";
