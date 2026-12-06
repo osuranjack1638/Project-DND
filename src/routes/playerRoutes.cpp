@@ -54,13 +54,13 @@ namespace dnd::routes::player {
         const std::string cleanPath = dnd::http::stripQueryString(req.path);
 
         if (req.method == "GET" && cleanPath == "/players") {
-            if (!isDmAuthorized(req)) {
+            if (!dnd::http::isDmAuthorized(req)) {
                 return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"dm_auth_required"})");
             }
             std::string query = std::string("/rest/v1/players?select=") + kPublicPlayerColumns;
             return forwardSupabase(dnd::supabase::request("GET", query));
         } else if (req.method == "GET" && dnd::http::startsWith(cleanPath, playerPrefix) && cleanPath.size() > playerPrefix.size()) {
-            if (!isDmAuthorized(req)) {
+            if (!dnd::http::isDmAuthorized(req)) {
                 return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"dm_auth_required"})");
             }
             std::string playerId = cleanPath.substr(playerPrefix.size());
