@@ -2,6 +2,7 @@
 #include "http/httpUtils.hpp"
 #include "supabase/supabaseClient.hpp"
 #include "json/jsonParser.hpp"
+#include "events/eventsManager.hpp"
 
 #include <string>
 #include <sstream>
