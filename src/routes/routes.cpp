@@ -164,6 +164,9 @@ namespace dnd::routes {
         }
 
         if (req.method == "GET" && cleanPath == "/players") {
+            if (!isDmAuthorized(req)) {
+                return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"dm_auth_required"})");
+            }
             std::string query = std::string("/rest/v1/players?select=") + kPublicPlayerColumns;
             return forwardSupabase(dnd::supabase::request("GET", query));
         }
@@ -179,6 +182,9 @@ namespace dnd::routes {
         }
 
         if (req.method == "GET" && startsWith(cleanPath, playerPrefix) && cleanPath.size() > playerPrefix.size()) {
+            if (!isDmAuthorized(req)) {
+                return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"dm_auth_required"})");
+            }
             std::string playerId = cleanPath.substr(playerPrefix.size());
             if (!dnd::http::isSafeId(playerId)) {
                 return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_id"})");
