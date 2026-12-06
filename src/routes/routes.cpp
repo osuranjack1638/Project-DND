@@ -1,11 +1,11 @@
 #include "routes/routes.hpp"
 #include "supabase/supabaseClient.hpp"
 #include "auth/passwordHash.hpp"
+#include "auth/sessionManager.hpp"
 #include "json/jsonParser.hpp"
 #include "events/eventsManager.hpp"
 
 #include <chrono>
-#include <cstdint>
 #include <cstdlib>
 #include <iomanip>
 #include <mutex>
@@ -14,37 +14,11 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include <openssl/rand.h>
 
 namespace dnd::routes {
 
     namespace {
         constexpr const char* kPublicPlayerColumns = "id,username,name,level,currency";
-
-        struct PlayerSession {
-            std::string playerId;
-            std::string username;
-            std::chrono::steady_clock::time_point expiresAt;
-        };
-
-        std::mutex g_sessionMutex;
-        std::unordered_map<std::string, PlayerSession> g_sessions;
-
-        std::string generateSessionToken() {
-            constexpr int kTokenBytes = 32;
-            std::vector<uint8_t> buf(kTokenBytes);
-
-            if (RAND_bytes(buf.data(), kTokenBytes) != 1) {
-                return {};
-            }
-
-            std::ostringstream oss;
-            oss << std::hex << std::setfill('0');
-            for (uint8_t byte : buf) {
-                oss << std::setw(2) << static_cast<unsigned int>(byte);
-            }
-            return oss.str();
-        }
 
         bool isAllowedPlayerField(const std::string& field) {
             static constexpr const char* kAllowedFields[] = {
@@ -64,37 +38,6 @@ namespace dnd::routes {
 
         bool startsWith(const std::string& str, const std::string& prefix) {
             return str.size() >= prefix.size() && str.compare(0, prefix.size(), prefix) == 0;
-        }
-
-        bool isPlayerSessionValid(const dnd::http::ParsedRequest& req, PlayerSession& outSession) {
-            auto it = req.headers.find("authorization");
-            if (it == req.headers.end()) {
-                return false;
-            }
-
-            const std::string prefix = "Bearer ";
-            if (!startsWith(it->second, prefix)) {
-                return false;
-            }
-
-            const std::string token = it->second.substr(prefix.size());
-            if (token.empty()) {
-                return false;
-            }
-
-            const auto now = std::chrono::steady_clock::now();
-            std::lock_guard<std::mutex> lock(g_sessionMutex);
-            auto sessIt = g_sessions.find(token);
-            if (sessIt == g_sessions.end()) {
-                return false;
-            }
-
-            if (now >= sessIt->second.expiresAt) {
-                g_sessions.erase(sessIt);
-                return false;
-            }
-            outSession = sessIt->second;
-            return true;
         }
 
         bool constantTimeEquals(const std::string& a, const std::string& b) {
@@ -203,18 +146,18 @@ namespace dnd::routes {
             const std::string dbId = dnd::json::extractJsonStringField(supa.body, "id");
             const std::string dbUser = dnd::json::extractJsonStringField(supa.body, "username");
             const std::string dbPasswordHash = dnd::json::extractJsonStringField(supa.body, "password");
-            if (dbId.empty() || dbPasswordHash.empty() || !dnd::auth::verifyPassword(password, dbPasswordHash)) {
+            if (dbId.empty() || dbPasswordHash.empty() || !dnd::auth::passwordHash::verifyPassword(password, dbPasswordHash)) {
                 return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"invalid_login"})");
             }
 
-            const std::string token = generateSessionToken();
+            const std::string token = dnd::auth::sessionManager::generateSessionToken();
             if (token.empty()) {
                 return dnd::http::buildJsonResponse(500, "Internal Server Error", R"({"error":"token_generation_failed"})");
             }
 
             {
-                std::lock_guard<std::mutex> lock(g_sessionMutex);
-                g_sessions[token] = PlayerSession{
+                std::lock_guard<std::mutex> lock(dnd::auth::sessionManager::g_sessionMutex);
+                dnd::auth::sessionManager::g_sessions[token] = dnd::auth::sessionManager::playerSession{
                     dbId,
                     dbUser.empty() ? username : dbUser,
                     std::chrono::steady_clock::now() + std::chrono::hours(24)
@@ -229,7 +172,7 @@ namespace dnd::routes {
         }
 
         if (req.method == "GET" && cleanPath == "/me") {
-            PlayerSession session;
+            dnd::auth::sessionManager::playerSession session;
             if (!isPlayerSessionValid(req, session)) {
                 return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"invalid_or_expired_token"})");
             }

@@ -142,7 +142,7 @@ int main(int argc, char* argv[]){
             return 1;
         }
 
-        std::string hashed = dnd::auth::hashPassword(password);
+        std::string hashed = dnd::auth::passwordHash::hashPassword(password);
         if (hashed.empty()) {
             std::cerr << "Error: failed to generate password hash\n";
             return 1;

@@ -14,6 +14,7 @@ add_executable(ProjectDND
     src/supabase/supabaseClient.cpp
     src/routes/routes.cpp
     src/auth/passwordHash.cpp
+    src/auth/sessionManager.cpp
     src/json/jsonParser.cpp
     src/events/eventsManager.cpp
 )

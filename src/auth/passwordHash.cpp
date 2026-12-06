@@ -1,4 +1,3 @@
-// src/auth/passwordHash.cpp
 #include "auth/passwordHash.hpp"
 
 #include <openssl/evp.h>
@@ -9,7 +8,7 @@
 #include <sstream>
 #include <vector>
 
-namespace dnd::auth {
+namespace dnd::auth::passwordHash {
 
     namespace {
         constexpr size_t kSaltBytes = 16;
