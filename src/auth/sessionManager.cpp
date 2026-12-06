@@ -15,6 +15,9 @@ namespace dnd::auth::sessionManager {
         }
     }
 
+    std::mutex g_sessionMutex;
+    std::unordered_map<std::string, playerSession> g_sessions;
+
     std::string generateSessionToken() {
         constexpr int kTokenBytes = 32;
         std::vector<uint8_t> buf(kTokenBytes);
@@ -62,7 +65,7 @@ namespace dnd::auth::sessionManager {
         return true;
     }
 
-    void createSession(const std::string username, const std::string dbId, const std::string dbUser, const std::string token){
+    void createSession(const std::string& username, const std::string& dbId, const std::string& dbUser, const std::string& token){
         {
             std::lock_guard<std::mutex> lock(dnd::auth::sessionManager::g_sessionMutex);
             dnd::auth::sessionManager::g_sessions[token] = dnd::auth::sessionManager::playerSession{

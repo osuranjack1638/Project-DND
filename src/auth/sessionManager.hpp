@@ -15,10 +15,7 @@ namespace dnd::auth::sessionManager {
         std::chrono::steady_clock::time_point expiresAt;
     };
 
-    std::mutex g_sessionMutex;
-    std::unordered_map<std::string, playerSession> g_sessions;
-
     std::string generateSessionToken();
     bool isPlayerSessionValid(const dnd::http::ParsedRequest& req, playerSession& outSession);
-    void createSession(const std::string username, const std::string dbId, const std::string dbUser, const std::string token);
+    void createSession(const std::string& username, const std::string& dbId, const std::string& dbUser, const std::string& token);
 }
