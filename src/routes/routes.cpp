@@ -1,6 +1,7 @@
 #include "routes/routes.hpp"
 #include "routes/authRoutes.hpp"
 #include "routes/playerRoutes.hpp"
+#include "routes/turnRoutes.hpp"
 #include "http/httpUtils.hpp"
 
 
@@ -11,6 +12,8 @@ namespace dnd::routes {
             return dnd::routes::auth::dispatch(req);
         } else if (dnd::routes::player::matches(req)){
             return dnd::routes::player::dispatch(req);
+        } else if (dnd::routes::turn::matches(req)){
+            return dnd::routes::turn::dispatch(req);
         }
 
         const std::string cleanPath = dnd::http::stripQueryString(req.path);

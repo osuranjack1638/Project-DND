@@ -15,6 +15,7 @@ add_executable(ProjectDND
     src/routes/routes.cpp
     src/routes/authRoutes.cpp
     src/routes/playerRoutes.cpp
+    src/routes/turnRoutes.cpp
     src/auth/passwordHash.cpp
     src/auth/sessionManager.cpp
     src/json/jsonParser.cpp
