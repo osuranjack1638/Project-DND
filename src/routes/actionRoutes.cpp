@@ -71,7 +71,7 @@ namespace dnd::routes::action {
             }
 
             std::ostringstream payload;
-            payload << R"({"description":")" << dnd::json::escapeJsonString(description) << R"(","status":false,"submittedBy":")" << dnd::json::escapeJsonString(session.playerId) << R"("})";
+            payload << R"({"description":")" << dnd::json::escapeJsonString(description) << R"(","submittedBy":")" << dnd::json::escapeJsonString(session.playerId) << R"("})";
 
             const auto insertSupa = dnd::supabase::request("POST", "/rest/v1/actions", payload.str(), "return=representation");
             return forwardSupabase(insertSupa);
