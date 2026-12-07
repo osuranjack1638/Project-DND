@@ -41,7 +41,7 @@ namespace dnd::routes::action {
 
             const std::string description = dnd::json::extractJsonStringField(req.body, "description");
             if (description.empty()){
-                return dnd::http::buildJsonResponse(400, "Bad Requesy", R"({"error":"invalid_credentials_format"})");
+                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_credentials_format"})");
             }
 
             dnd::auth::sessionManager::playerSession session;

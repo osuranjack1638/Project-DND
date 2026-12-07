@@ -9,7 +9,6 @@ namespace dnd::routes::player {
 
     namespace {
         constexpr const char* kPublicPlayerColumns = "id,username,name,level,currency";
-        const std::string playerPrefix = "/players/";
 
         bool isAllowedPlayerField(const std::string& field) {
             static constexpr const char* kAllowedFields[] = {
@@ -41,8 +40,6 @@ namespace dnd::routes::player {
 
         if (req.method == "GET" && cleanPath == "/players"){
             return true;
-        } else if (req.method == "GET" && dnd::http::startsWith(cleanPath, playerPrefix) && cleanPath.size() > playerPrefix.size()){
-            return true;
         } else if (req.method == "GET" && cleanPath == "/me"){
             return true;
         }
@@ -58,16 +55,6 @@ namespace dnd::routes::player {
                 return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"dm_auth_required"})");
             }
             std::string query = std::string("/rest/v1/players?select=") + kPublicPlayerColumns;
-            return forwardSupabase(dnd::supabase::request("GET", query));
-        } else if (req.method == "GET" && dnd::http::startsWith(cleanPath, playerPrefix) && cleanPath.size() > playerPrefix.size()) {
-            if (!dnd::http::isDmAuthorized(req)) {
-                return dnd::http::buildJsonResponse(401, "Unauthorized", R"({"error":"dm_auth_required"})");
-            }
-            std::string playerId = cleanPath.substr(playerPrefix.size());
-            if (!dnd::http::isSafeId(playerId)) {
-                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_id"})");
-            }
-            std::string query = "/rest/v1/players?id=eq." + playerId + "&select=" + kPublicPlayerColumns;
             return forwardSupabase(dnd::supabase::request("GET", query));
         } else if (req.method == "GET" && cleanPath == "/me") {
             dnd::auth::sessionManager::playerSession session;
