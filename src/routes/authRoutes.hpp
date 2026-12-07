@@ -1,8 +1,8 @@
 #pragma once
 
-#include <string>
-
 #include "http/httpUtils.hpp"
+
+#include <string>
 
 namespace dnd::routes::auth {
 

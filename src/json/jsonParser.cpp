@@ -2,6 +2,7 @@
 
 #include <string>
 #include <vector>
+#include <cctype>
 
 namespace dnd::json {
 
