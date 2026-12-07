@@ -89,14 +89,6 @@ namespace dnd::routes::action {
                 return dnd::http::buildJsonResponse(400, "Bad Requesy", R"({"error":"invalid_credentials_format"})");
             }
 
-            const auto gameSupa = dnd::supabase::request("GET", "/rest/v1/game?select=currentPlayer");
-            if (gameSupa.statusCode == 0) {
-                return dnd::http::buildJsonResponse(502, "Bad Gateway", R"({"error":"supabase_unreachable"})");
-            }
-            if (!gameSupa.ok) {
-                return forwardSupabase(gameSupa);
-            }
-
             std::string patchPath = "/rest/v1/actions";
             const std::string actionIdStr = dnd::json::extractJsonStringField(req.body, "id");
             long long actionIdNum = 0;
