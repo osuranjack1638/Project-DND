@@ -3,6 +3,7 @@
 #include "auth/sessionManager.hpp"
 #include "supabase/supabaseClient.hpp"
 #include "json/jsonParser.hpp"
+#include "log/logManager.hpp"
 
 #include <string>
 #include <sstream>
@@ -60,41 +61,14 @@ namespace dnd::routes::log {
                 return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"empty_body"})");
             }
 
-            long long happenedOnTurn = 0;
-            if (!dnd::json::extractJsonIntField(req.body, "happenedOnTurn", happenedOnTurn) || happenedOnTurn < 0) {
-                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_happened_on_turn"})");
-            }
-
+            long long happenedOnTurn = -1;
             std::vector<std::string> canSeeIds;
-            if (!dnd::json::extractJsonStringArrayField(req.body, "canSee", canSeeIds) || canSeeIds.empty()) {
-                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_can_see"})");
-            }
-
-            for (const std::string& id : canSeeIds) {
-                if (!dnd::http::isSafeId(id)) {
-                    return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_can_see_uuid"})");
-                }
-            }
-
             const std::string description = dnd::json::extractJsonStringField(req.body, "description");
-            if (description.empty()) {
-                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_description"})");
-            }
 
-            std::ostringstream canSeeJson;
-            canSeeJson << "[";
-            for (size_t idx = 0; idx < canSeeIds.size(); ++idx) {
-                if (idx > 0) {
-                    canSeeJson << ",";
-                }
-                canSeeJson << "\"" << dnd::json::escapeJsonString(canSeeIds[idx]) << "\"";
-            }
-            canSeeJson << "]";
+            dnd::json::extractJsonIntField(req.body, "happenedOnTurn", happenedOnTurn);
+            dnd::json::extractJsonStringArrayField(req.body, "canSee", canSeeIds);
 
-            std::ostringstream payload;
-            payload << R"({"happenedOnTurn":)" << happenedOnTurn << R"(,"canSee":)" << canSeeJson.str() << R"(,"description":")" << dnd::json::escapeJsonString(description) << R"("})";
-
-            return forwardSupabase(dnd::supabase::request("POST", "/rest/v1/logs", payload.str(), "return=representation"));
+            return dnd::log::logAction(happenedOnTurn, description, canSeeIds);
         }
 
         return dnd::http::buildJsonResponse(404, "Not Found", R"({"error":"not_found"})");

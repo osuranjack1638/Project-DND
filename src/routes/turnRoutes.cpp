@@ -38,7 +38,7 @@ namespace dnd::routes::turn {
         const std::string cleanPath = dnd::http::stripQueryString(req.path);
 
         if (req.method == "GET" && cleanPath == "/game"){
-            std::string query = std::string("/rest/v1/game?select=*");
+            std::string query = std::string("/rest/v1/game?select=id,createdAt,turn,nextPlayer,currentPlayer");
             return forwardSupabase(dnd::supabase::request("GET", query));
         } else if (req.method == "POST" && cleanPath == "/nextTurn"){
             if (req.body.empty()) {

@@ -3,9 +3,12 @@
 #include "json/jsonParser.hpp"
 #include "auth/sessionManager.hpp"
 #include "supabase/supabaseClient.hpp"
+#include "log/logManager.hpp"
+#include "game/gameManager.hpp"
 
 #include <string>
 #include <sstream>
+#include <vector>
 
 namespace dnd::routes::action {
 
@@ -85,17 +88,42 @@ namespace dnd::routes::action {
             }
 
             const std::string status = dnd::json::extractJsonStringField(req.body, "status");
-            if (status.empty()){
-                return dnd::http::buildJsonResponse(400, "Bad Requesy", R"({"error":"invalid_credentials_format"})");
+            const std::string narrative = dnd::json::extractJsonStringField(req.body, "narrative");
+            if (status.empty() || narrative.empty()) {
+                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_credentials_format"})");
             }
 
-            std::string patchPath = "/rest/v1/actions";
+            std::string idFilter;
             const std::string actionIdStr = dnd::json::extractJsonStringField(req.body, "id");
             long long actionIdNum = 0;
             if (!actionIdStr.empty() && dnd::http::isSafeId(actionIdStr)) {
-                patchPath += "?id=eq." + actionIdStr;
+                idFilter = "id=eq." + actionIdStr;
             } else if (dnd::json::extractJsonIntField(req.body, "id", actionIdNum)) {
-                patchPath += "?id=eq." + std::to_string(actionIdNum);
+                idFilter = "id=eq." + std::to_string(actionIdNum);
+            } else {
+                return dnd::http::buildJsonResponse(400, "Bad Request", R"({"error":"invalid_action_id"})");
+            }
+
+            const auto actionSupa = dnd::supabase::request("GET", "/rest/v1/actions?select=submittedBy&" + idFilter);
+            if (actionSupa.statusCode == 0) {
+                return dnd::http::buildJsonResponse(502, "Bad Gateway", R"({"error":"supabase_unreachable"})");
+            }
+            if (!actionSupa.ok) {
+                return forwardSupabase(actionSupa);
+            }
+
+            const long long turn = dnd::game::getTurn();
+            if (turn < 0) {
+                return dnd::http::buildJsonResponse(500, "Internal Server Error", R"({"error":"invalid_turn_value"})");
+            }
+
+            std::vector<std::string> canSee;
+            const std::string submittedBy = dnd::json::extractJsonStringField(actionSupa.body, "submittedBy");
+            if (!submittedBy.empty() && dnd::http::isSafeId(submittedBy)) {
+                canSee.push_back(submittedBy);
+            }
+            if (!canSee.empty()) {
+                dnd::log::logAction(turn, narrative, canSee);
             }
 
             std::ostringstream payload;
@@ -105,6 +133,7 @@ namespace dnd::routes::action {
                 payload << R"({"status":")" << dnd::json::escapeJsonString(status) << R"("})";
             }
 
+            const std::string patchPath = "/rest/v1/actions?" + idFilter;
             const auto patchSupa = dnd::supabase::request("PATCH", patchPath, payload.str(), "return=representation");
             return forwardSupabase(patchSupa);
         }

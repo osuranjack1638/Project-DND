@@ -22,6 +22,8 @@ add_executable(ProjectDND
     src/auth/sessionManager.cpp
     src/json/jsonParser.cpp
     src/events/eventsManager.cpp
+    src/log/logManager.cpp
+    src/game/gameManager.cpp
 )
 
 target_include_directories(ProjectDND PRIVATE src)
